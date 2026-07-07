@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>Africa Vision — Registre de Gestion</title>
+
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#1B2A4A">
+<link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="AV Gestion">
+
+<script src="https://cdn.tailwindcss.com"></script>
+<style>
+  body{ margin:0; background:#F6F3EC; }
+</style>
+</head>
+<body>
+<div id="root"></div>
+
+<!-- Pont Firebase : collection dédiée "gestion_data", séparée des reçus et des rapports -->
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+import { getFirestore, doc, setDoc, getDoc } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+import { getAuth, signInAnonymously } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+
+const firebaseConfig = {
+  apiKey: "AIzaSyDoWCBh3rschFm97Z5Y7ax1bamhadDS42Q",
+  authDomain: "africa-vision-3b38f.firebaseapp.com",
+  projectId: "africa-vision-3b38f",
+  storageBucket: "africa-vision-3b38f.firebasestorage.app",
+  messagingSenderId: "233363053035",
+  appId: "1:233363053035:web:6a5ef497fbf0991216e1ae"
+};
+const app = initializeApp(firebaseConfig);
+const db = getFirestore(app);
+const auth = getAuth(app);
+
+function ensureAuth(){
+  return new Promise(function(resolve){
+    if(auth.currentUser){ resolve(true); return; }
+    signInAnonymously(auth).then(function(){ resolve(true); }).catch(function(e){
+      console.error('Firebase Auth error', e);
+      resolve(false);
+    });
+  });
+}
+
+const DATA_DOC = doc(db, 'gestion_data', 'shared');
+
+window.AVGestionFirebase = {
+  async pull(){
+    var authed = await ensureAuth();
+    if(!authed) return null;
+    try{
+      var snap = await getDoc(DATA_DOC);
+      return snap.exists() ? snap.data() : null;
+    }catch(e){
+      console.error('Firestore pull error', e);
+      return null;
+    }
+  },
+  async push(data){
+    var authed = await ensureAuth();
+    if(!authed) return false;
+    try{
+      await setDoc(DATA_DOC, data, { merge:true });
+      return true;
+    }catch(e){
+      console.error('Firestore push error', e);
+      return false;
+    }
+  }
+};
+</script>
+
+<!-- type="module" garantit que ce script s'exécute APRÈS le pont Firebase ci-dessus -->
+<script type="module" src="bundle.js"></script>
+
+<script type="module">
+  if('serviceWorker' in navigator){
+    window.addEventListener('load', function(){
+      navigator.serviceWorker.register('sw.js').catch(function(e){
+        console.error('Échec de l\'enregistrement du Service Worker', e);
+      });
+    });
+  }
+</script>
+</body>
+</html>
